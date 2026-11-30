@@ -1004,6 +1004,34 @@ APIs described here may change or may never ship in a release, so use the <a hre
   
   
     <li class="md-nav__item">
+      <a href="../how_to/fuse_detections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fuse Detections
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../how_to/detect_small_objects/" class="md-nav__link">
         
   
@@ -4740,6 +4768,27 @@ APIs described here may change or may never ship in a release, so use the <a hre
 <h3 id="unreleased-upcoming">Unreleased <small>upcoming</small><a class="headerlink" href="#unreleased-upcoming" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p><code>sv.Color.from_hex</code> now rejects a hex string with more than one leading <code>#</code> instead of stripping all of them, so <code>sv.Color.from_hex("##ff00ff")</code> raises <code>ValueError</code> instead of returning magenta. <code>sv.hex_to_rgba</code>, <code>sv.is_valid_hex</code> and every annotator that takes a hex string already rejected the same input, and the <code>from_hex</code> docstring documents a single optional <code>#</code>. <code>sv.ColorPalette.from_hex</code> inherits the check. (<a href="https://github.com/roboflow/supervision/pull/3108">#3108</a>)</p>
+</li>
+<li>
+<p><code>sv.JSONSink</code> no longer copies every buffered row when it writes the file, a memory regression from <a href="https://github.com/roboflow/supervision/pull/3028">#3028</a>; only rows with a non-finite value or key are copied, and the file content is unchanged. (<a href="https://github.com/roboflow/supervision/pull/3105">#3105</a>)</p>
+</li>
+<li>
+<p><code>sv.BlurAnnotator</code>, <code>sv.PixelateAnnotator</code>, <code>sv.IconAnnotator</code>, <code>sv.MaskAnnotator</code>, <code>sv.ColorAnnotator</code> and <code>sv.BackgroundOverlayAnnotator</code> no longer make the decorator’s whole-frame copy when given a non-contiguous NumPy view, such as <code>frame[..., ::-1]</code>. They write into the scene through NumPy, which handles any view layout, so the copy and write-back added for OpenCV in <a href="https://github.com/roboflow/supervision/pull/3036">#3036</a> only added memory and time. OpenCV may still copy the input for <code>BackgroundOverlayAnnotator</code>. Blurring two regions of a 4K RGB view took 43 ms and 24 MiB, and now takes 0.8 ms and 0.5 MiB. OpenCV-backed drawing rejects writable layouts whose strides cannot prove that pixels do not overlap, avoiding lost writes on broadcast views. (<a href="https://github.com/roboflow/supervision/pull/3104">#3104</a>)</p>
+</li>
+<li>
+<p>The drawing helpers <code>sv.draw_line</code>, <code>sv.draw_rectangle</code>, <code>sv.draw_filled_rectangle</code>, <code>sv.draw_polygon</code>, <code>sv.draw_filled_polygon</code>, <code>sv.draw_text</code> and <code>supervision.draw.utils.draw_rounded_rectangle</code>, both <code>sv.LineZoneAnnotator</code> variants, and <code>sv.PolygonZoneAnnotator</code> in outline mode (<code>opacity=0</code>) can now draw in place on writable, non-contiguous <code>numpy.ndarray</code> views such as flips, column steps and transposes with OpenCV installed. This support excludes array subclasses such as <code>numpy.memmap</code>. Filled polygon-zone annotation still returns a new image. (<a href="https://github.com/roboflow/supervision/pull/3102">#3102</a>)</p>
+</li>
+<li>
+<p><code>DetectionsSmoother.get_smoothed_detections()</code> now returns every requested track when only some cached tracks have masks. The combined result omits masks in that case, and individual track queries retain their masks. (<a href="https://github.com/roboflow/supervision/pull/3107">#3107</a>)</p>
+</li>
+<li>
+<p><code>DetectionDataset.as_pascal_voc</code> now writes a mask made of disconnected parts as one object instead of one object per part. A person split in two by an occluder was written as two <code>person</code> objects, so <code>from_pascal_voc</code> reloaded two instances with half the mask each. The parts are now <code>&lt;polygon&gt;</code> children of one object whose box spans them, which <code>from_pascal_voc</code> already merges back into one mask, as <code>as_yolo</code> and <code>as_labelme</code> keep such a mask one instance. Masks with a single part export exactly as before. (<a href="https://github.com/roboflow/supervision/pull/3096">#3096</a>)</p>
+</li>
+<li>
+<p>Fixed Gaussian Soft-NMS (<code>sv.Detections.with_soft_nms</code> and the deprecated <code>sv.*_soft_non_max_suppression</code> functions) to re-select the remaining detection with the highest current score at each iteration, matching Bodla et al. (ICCV 2017). The fix preserves the previous confidence dtype rules for score thresholding and keeps infinite scores from becoming NaN when the Gaussian multiplier underflows. (<a href="https://github.com/roboflow/supervision/pull/3098">#3098</a>)</p>
+</li>
+<li>
 <p><code>sv.BoxCornerAnnotator</code> now stops corner line endpoints at the opposite edge of a box shorter than <code>corner_length</code>; the stroke can extend beyond the box edges. Each corner line ran <code>corner_length</code> pixels from its corner whatever the box size, so on an 8 × 6 px box the default 15 px lines crossed the opposite corners and the drawing spanned 27 × 29 px. A line now stops at the opposite corner, so a small box shows its full outline. Boxes at least <code>corner_length</code> long on both axes are drawn as before. (<a href="https://github.com/roboflow/supervision/pull/3095">#3095</a>)</p>
 </li>
 <li>
@@ -7389,7 +7438,7 @@ APIs described here may change or may never ship in a release, so use the <a hre
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 28, 2026 22:14:58 UTC">November 28, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 29, 2026 18:56:03 UTC">November 29, 2026</span>
   </span>
 
     
@@ -7417,9 +7466,9 @@ APIs described here may change or may never ship in a release, so use the <a hre
     
     <nav>
       
-        <a href="https://github.com/aswanth-07" class="md-author" title="@aswanth-07">
+        <a href="https://github.com/Irresistible-Ishan" class="md-author" title="@Irresistible-Ishan">
           
-          <img src="https://avatars.githubusercontent.com/u/169923758?v=4&size=72" alt="aswanth-07">
+          <img src="https://avatars.githubusercontent.com/u/97729881?v=4&size=72" alt="Irresistible-Ishan">
         </a>
       
         <a href="https://github.com/web-flow" class="md-author" title="@web-flow">
@@ -7427,21 +7476,21 @@ APIs described here may change or may never ship in a release, so use the <a hre
           <img src="https://avatars.githubusercontent.com/u/19864447?v=4&size=72" alt="web-flow">
         </a>
       
-        <a href="https://github.com/Borda" class="md-author" title="@Borda">
+        <a href="https://github.com/AhmetMert01" class="md-author" title="@AhmetMert01">
           
-          <img src="https://avatars.githubusercontent.com/u/6035284?v=4&size=72" alt="Borda">
+          <img src="https://avatars.githubusercontent.com/u/190357674?v=4&size=72" alt="AhmetMert01">
         </a>
       
-        <a href="https://github.com/kevin9327" class="md-author" title="@kevin9327">
+        <a href="https://github.com/kari-pikkarainen" class="md-author" title="@kari-pikkarainen">
           
-          <img src="https://avatars.githubusercontent.com/u/5299031?v=4&size=72" alt="kevin9327">
+          <img src="https://avatars.githubusercontent.com/u/154351964?v=4&size=72" alt="kari-pikkarainen">
         </a>
       
       
       
         
           <a href="https://github.com/roboflow/supervision/blob/develop/docs/changelog.md" class="md-author md-author--more">
-            +36
+            +34
           </a>
         
       
