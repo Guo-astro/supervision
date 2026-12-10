@@ -3711,64 +3711,90 @@ APIs described here may change or may never ship in a release, so use the <a hre
 </ul>
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Masks and key points</strong>: <code>resize_masks</code> computes downscaled dimensions with integer arithmetic, so an exactly whole-number size is no longer one pixel short and, when <code>max_dimension</code> is positive and the mask is larger than it, the longest axis reaches the limit. Each spatial axis retains at least one pixel. Masks smaller than or equal to the limit are returned unchanged. Masks with a zero-sized spatial axis now raise <code>ValueError</code>. (<a href="https://github.com/roboflow/supervision/pull/3167">#3167</a>)</li>
+<li>
+<p><strong>Masks and key points</strong>: <code>sv.Detections.from_semantic_segmentation</code> now converts Pillow's <code>OSError</code> and <code>SyntaxError</code> during PNG pixel decoding to a descriptive <code>ValueError</code>. (<a href="https://github.com/roboflow/supervision/pull/3211">#3211</a>)</p>
+</li>
+<li>
+<p><strong>Datasets and metrics</strong>: <code>ClassificationDataset.as_folder_structure</code> requires class labels to be single path components, rejecting nested labels even when they remain within the output directory. It also rejects destinations that resolve outside the output directory, including paths redirected by symlinks. (<a href="https://github.com/roboflow/supervision/pull/3202">#3202</a>)</p>
+</li>
 </ul>
 <!-- Add one bullet per change, starting with a bold topic label: `**Detections**`, `**Masks and key points**`, `**Annotators**`, `**Video and utilities**`, `**Datasets and metrics**`. The release owner moves each entry to its topic page. See AGENTS.md. -->
 
 <ul>
 <li>
-<p><strong>Annotators</strong>: <code>sv.hex_to_rgba</code> and hex-string annotator colours now raise <code>ValueError</code> for signs, spaces inside the digits or non-ASCII digits like a fullwidth <code>１</code>: <code>"#-10000"</code> and <code>"# 1 1 1"</code> are rejected, as in <code>sv.Color.from_hex</code> and <code>sv.is_valid_hex</code>. Only ASCII hexadecimal digits are accepted; underscores remain invalid, and whitespace around the whole string is still ignored. Previously signs, internal spaces and non-ASCII digits could be parsed, and a minus sign could give a negative channel. Annotators already rejected a negative red, green or blue channel but ignored a negative alpha, so a colour such as <code>"#010203-1"</code> now raises there too. (<a href="https://github.com/roboflow/supervision/pull/3180">#3180</a>)</p>
+<p><strong>Masks and key points</strong>: <code>sv.VertexLabelAnnotator</code> draws labels for explicitly visible, nonzero key points near <code>[0, 0]</code>; the exact origin remains a missing key point marker. (<a href="https://github.com/roboflow/supervision/pull/3198">#3198</a>)</p>
 </li>
 <li>
-<p><strong>Annotators</strong>: Missing from the <code>0.33.0</code> notes: since that release <code>sv.HeatMapAnnotator.annotate</code> returns a scene with zero height or width unchanged instead of raising <code>ValueError</code>. (<a href="https://github.com/roboflow/supervision/pull/3148">#3148</a>)</p>
+<p><strong>Datasets and metrics</strong>: <code>supervision.io.file.save_yaml_file</code> writes <code>tuple</code> values, including instances of <code>tuple</code> subclasses such as a <code>NamedTuple</code>, as plain YAML lists instead of <code>!!python/tuple</code> tags that <code>supervision.io.file.read_yaml_file</code> could not load. Shared references and cycles are preserved, while tuple mapping keys retain their Python-specific tags. (<a href="https://github.com/roboflow/supervision/pull/3199">#3199</a>)</p>
 </li>
 <li>
-<p><strong>Annotators</strong>: <code>sv.IconAnnotator</code> no longer draws black bars around icons without an alpha channel, such as JPEG or RGB PNG icons, whose aspect ratio differs from <code>icon_resolution_wh</code>. The padding added to keep the aspect ratio is now transparent, as it already was for icons with alpha. (<a href="https://github.com/roboflow/supervision/pull/3168">#3168</a>)</p>
+<p><strong>Masks and key points</strong>: <code>sv.VertexLabelAnnotator</code> no longer labels key points at <code>[0, 0]</code>, the missing key point marker, when <code>visible</code> is set, for example with <code>key_points.visible = key_points.keypoint_confidence &gt; 0.3</code>. It drew their labels in the top-left corner of the image, while <code>sv.VertexAnnotator</code> and <code>sv.EdgeAnnotator</code> already skipped these points. (<a href="https://github.com/roboflow/supervision/pull/3196">#3196</a>)</p>
 </li>
 <li>
-<p><strong>Masks and key points</strong>: <code>sv.joint_angles</code> now measures key points whose <code>float64</code> coordinates are finite but so far apart that their difference overflows, instead of returning <code>NaN</code> with a <code>RuntimeWarning</code>. Coordinates beyond the <code>float64</code> range, possible with a wider <code>np.longdouble</code> array, are cast to <code>float64</code> first and are not covered by this fix. <code>sv.JointAngleAnnotator</code> skips a joint whose position is outside the 32-bit pixel range and still draws the others. (<a href="https://github.com/roboflow/supervision/pull/3181">#3181</a>)</p>
+<p><strong>Masks and key points</strong>: <code>sv.EdgeAnnotator(edges=[])</code> now draws no edges. Only <code>edges=None</code> looks up a skeleton by vertex count, as documented, but an empty sequence was treated like <code>None</code>, so the annotator drew the full skeleton it found, for example the COCO skeleton for 17 key points. The dictionary form already drew nothing for a class mapped to an empty list. (<a href="https://github.com/roboflow/supervision/pull/3195">#3195</a>)</p>
 </li>
 <li>
-<p><strong>Masks and key points</strong>: <code>sv.JointAngleAnnotator</code> draws the plain number on OpenCV below 5, where the degree sign appeared as <code>??</code>. (<a href="https://github.com/roboflow/supervision/pull/3181">#3181</a>)</p>
+<p><strong>Detections</strong>: <code>sv.oriented_box_iou_batch</code> and <code>sv.mask_iou_batch</code>, including with <code>sv.CompactMask</code> inputs, now accept <code>overlap_metric</code> as a case-insensitive name such as <code>"ios"</code>, as <code>sv.box_iou_batch</code> and <code>Detections.with_nms</code> already do. Before, every string, even <code>"IOS"</code>, raised <code>ValueError: overlap_metric IOS is not supported, only 'IOU' and 'IOS' are supported</code>. An unknown name now raises the same <code>ValueError</code> as in <code>sv.box_iou_batch</code>. (<a href="https://github.com/roboflow/supervision/pull/3192">#3192</a>)</p>
 </li>
 <li>
-<p><strong>Video and utilities</strong>: Without OpenCV, a long, thin, filtered, non-interlaced 16-bit RGB or RGBA PNG (one side under 256 pixels, width plus height above 16,385) read with <code>cv2.IMREAD_UNCHANGED</code> (<code>-1</code>) now decodes at 8 bits instead of 16, so it returns <code>uint8</code> rather than <code>uint16</code> and transparency keyed to a 16-bit RGB value can be lost; OpenCV keeps 16 bits for the same read. Other non-interlaced 16-bit color PNGs that the built-in PNG reader accepts keep full precision with <code>cv2.IMREAD_UNCHANGED</code>. The default color flag returns 8 bits with either backend. Keeping 16 bits for such images could take seconds each. (<a href="https://github.com/roboflow/supervision/pull/3181">#3181</a>)</p>
+<p><strong>Annotators</strong>: <code>sv.HaloAnnotator</code> no longer changes pixels outside the halo on scenes that are not <code>uint8</code>. Before, nearby rows were rewritten as <code>uint8</code> values, so on a <code>uint16</code> frame a pixel 220 px from the halo went from 1000 to 255, and on a <code>float32</code> frame 10.7 became 10.0. The old path could also alter the alpha channel of a 4-channel frame; the new one keeps it. Halo pixels are now blended in the scene's own dtype, with colors as 0–255 values as before. <code>uint8</code> scenes are unchanged. (<a href="https://github.com/roboflow/supervision/pull/3233">#3233</a>)</p>
 </li>
 <li>
-<p><strong>Video and utilities</strong>: <code>sv.process_video</code> raises <code>ValueError</code> when the input and output paths refer to the same file, preserving the source video. (<a href="https://github.com/roboflow/supervision/pull/3165">#3165</a>)</p>
+<p><strong>Annotators</strong>: <code>sv.RichLabelAnnotator</code> now draws the colors it was given on Pillow images in the <code>CMYK</code>, <code>YCbCr</code>, <code>LAB</code> and <code>HSV</code> modes, such as a CMYK JPEG opened with <code>Image.open</code>, as <code>sv.LabelAnnotator</code> already does. Before, Pillow read each RGB color as values of the scene's own color space, so on a CMYK image a red label with white text came out solid black, and on the other modes the labels took unrelated colors. (<a href="https://github.com/roboflow/supervision/pull/3215">#3215</a>)</p>
 </li>
 <li>
-<p><strong>Video and utilities</strong>: <code>sv.JSONSink</code> keeps every item of <code>list</code> and <code>tuple</code> subclasses whose slicing differs from iteration when it replaces <code>NaN</code> or infinite values with <code>null</code>. Items before the first replaced value could be lost. (<a href="https://github.com/roboflow/supervision/pull/3182">#3182</a>)</p>
+<p><strong>Detections</strong>: <code>sv.InferenceSlicer</code> now filters detections without <code>class_id</code>, such as <code>sv.Detections.from_easyocr</code> results, class-agnostically with <code>NON_MAX_SUPPRESSION</code> or <code>NON_MAX_MERGE</code>. For nonempty detections, both filters still require <code>confidence</code>, and nonempty slices must consistently provide or omit <code>class_id</code>. Detections with <code>class_id</code> are still filtered per class. (<a href="https://github.com/roboflow/supervision/pull/3191">#3191</a>)</p>
 </li>
 <li>
-<p><strong>Video and utilities</strong>: Type checkers now see <code>sv.load_image_from_url</code> return <code>npt.NDArray[Any]</code> instead of <code>npt.NDArray[np.uint8]</code> when <code>cv_imread_flags</code> is passed, because a flag such as <code>cv2.IMREAD_UNCHANGED</code> can return <code>uint16</code>. Calls without the flag keep <code>npt.NDArray[np.uint8]</code>, and runtime behavior is unchanged. (<a href="https://github.com/roboflow/supervision/pull/3205">#3205</a>)</p>
+<p><strong>Datasets and metrics</strong>: <code>sv.DetectionDataset.as_labelme</code> and <code>sv.DetectionDataset.as_coco</code> now raise before writing any file, as <code>as_yolo</code> and <code>as_pascal_voc</code> already do. <code>as_labelme</code> copied every image before rejecting images that share a stem, such as <code>frame.jpg</code> and <code>frame.png</code>, which would write the same <code>.json</code> file, and <code>as_coco</code> copied every image before rejecting a <code>starting_image_id</code> or <code>starting_annotation_id</code> below 1, leaving a partial export behind. (<a href="https://github.com/roboflow/supervision/pull/3197">#3197</a>)</p>
 </li>
 <li>
-<p><strong>Video and utilities</strong>: <code>sv.VideoSink.write_frame</code> now raises <code>ValueError</code> when a frame's shape does not match the sink's <code>video_info</code>, and <code>sv.process_video</code> reports it as a <code>RuntimeError</code>. With OpenCV installed such frames were dropped with only an OpenCV log warning, so a callback that cropped or resized frames produced an empty, unreadable video. The PyAV fallback already raised the same error. (<a href="https://github.com/roboflow/supervision/pull/3161">#3161</a>)</p>
+<p><strong>Datasets and metrics</strong>: <code>DetectionDataset.as_createml</code> and <code>DetectionDataset.as_labelme</code> no longer raise <code>ValueError</code> for an image without objects whose annotation has no <code>class_id</code>, such as <code>sv.Detections(xyxy=np.empty((0, 4)))</code>. The image is exported with no annotations, as <code>as_yolo</code>, <code>as_coco</code> and <code>as_pascal_voc</code> already do. Non-empty detections without <code>class_id</code> still raise. (<a href="https://github.com/roboflow/supervision/pull/3193">#3193</a>)</p>
 </li>
 <li>
-<p><strong>Detections</strong>: <code>sv.Detections.from_inference</code> is stricter about native oriented-box responses. Numeric strings, booleans and non-NumPy numbers such as <code>decimal.Decimal</code> in <code>obb</code> or <code>confidence</code>, a nested <code>obb</code> such as <code>[[cx, cy, w, h, theta]]</code>, and fractional, numeric-string, boolean or <code>decimal.Decimal</code> <code>tracker_id</code> values when every prediction has one now fail native validation. Previously these responses were parsed natively, except that a non-integer string tracker ID such as <code>"7.0"</code> already raised. Now they warn and fall back to ordinary parsing, without ordered corners, headings or <code>detection_id</code>, and will raise <code>ValueError</code> from <code>0.36.0</code>. The ordinary parser still converts such values and truncates fractional tracker IDs. In the fallback, predictions whose <code>x</code>, <code>y</code>, <code>width</code> and <code>height</code> give no finite box take the bounds of their <code>obb</code>, and predictions load without masks when their mask data cannot be read or the response has no <code>image</code>, so mask data that raises on decoding does not stop these responses loading. The fallback itself ignores NumPy error settings; native validation still follows them, as in <code>0.33.0</code>. A usable <code>rle</code> still gives a mask when <code>points</code> cannot be read. The ordinary parser now reads <code>image</code> only to decode masks, so a response whose predictions carry no mask also loads without <code>image</code>. Native oriented-box parsing still validates <code>image</code> when it is present, for <code>metadata["image_dimensions"]</code>, and falls back to ordinary parsing with the same warning when it is invalid. (<a href="https://github.com/roboflow/supervision/pull/3178">#3178</a>)</p>
+<p><strong>Detections</strong>: <code>sv.LineZone.in_count_per_class</code>, <code>sv.LineZone.out_count_per_class</code> and <code>sv.LineZone.class_id_to_name</code> now use plain <code>int</code> keys for class IDs, as documented and as <code>sv.PolygonZone</code> already does. The count dictionaries still use <code>None</code> for detections without a class ID. Previously, class ID keys were NumPy integers, so <code>json.dumps</code> of the counts raised <code>TypeError: keys must be str, int, float, bool or None, not int64</code>. (<a href="https://github.com/roboflow/supervision/pull/3194">#3194</a>)</p>
 </li>
 <li>
-<p><strong>Datasets and metrics</strong>: <code>sv.metrics.Precision</code>, <code>sv.metrics.Recall</code> and <code>sv.metrics.F1Score</code> now size <code>float16</code> and <code>float32</code> boxes from an area computed in float64, as <code>sv.metrics.MeanAveragePrecision</code> and <code>sv.metrics.MeanAverageRecall</code> already do. <code>supervision.metrics.utils.object_size.get_bbox_size_category</code> multiplied the width and height of floating-point boxes in their own dtype, so an area just below 32² or 96² could round up onto the threshold and put the box in the larger size bucket, for example a <code>float16</code> box of 32.03125 × 31.96875 pixels, and sufficiently large <code>float16</code> areas could overflow to infinity. (<a href="https://github.com/roboflow/supervision/pull/3125">#3125</a>)</p>
+<p><strong>Annotators</strong>: <code>sv.IconAnnotator</code> and <code>sv.draw_image</code> now reduce a 16-bit image to 8 bits by dropping the low byte, as OpenCV does when it reads it at 8 bits. Previously, when the loader returned <code>uint16</code> samples, they rounded to the nearest value, so colour and alpha can now be one level lower, and alpha from <code>65280</code> to <code>65534</code> stays fully opaque. (<a href="https://github.com/roboflow/supervision/pull/3224">#3224</a>)</p>
 </li>
 <li>
-<p><strong>Datasets and metrics</strong>: <code>sv.DetectionDataset.from_yolo</code> warns when images such as <code>frame.jpg</code> and <code>frame.png</code> both load annotations from the same nonempty <code>frame.txt</code>. The warning names both images and the shared label file. The labels are still loaded for both images. An empty shared label file does not warn, and neither does a label file whose status cannot be read or whose inode is reported as <code>0</code>. (<a href="https://github.com/roboflow/supervision/pull/3124">#3124</a>)</p>
+<p><strong>Annotators</strong>: <code>sv.TraceAnnotator</code> now ignores every negative tracker ID, as <code>sv.LineZone</code> does. Previously only <code>-1</code> was ignored, so an ID such as <code>-2</code> was stored and traced. (<a href="https://github.com/roboflow/supervision/pull/3223">#3223</a>)</p>
 </li>
 <li>
-<p><strong>Detections</strong>: Box, oriented-box and mask fusion with <code>sources</code>, as in <code>sv.Detections.fuse</code> or <code>sv.Detections.with_fusion</code>, build one source-membership table per class (one for all rows with <code>class_agnostic=True</code>). A class in which every row has its own source no longer allocates it, a class with no row that can start a cluster allocates none, and otherwise it is sized as the class's rows that can start a cluster times its distinct sources, instead of all its rows times its distinct sources. For a class with repeated sources, the table-size saving is largest when few of its rows can seed a cluster (<code>can_seed</code>) and zero when all can, so a class with many sources and many seedable rows still needs a large table. The seeded-fusion shortcut now counts cached visits against its budget, so it falls back to row-by-row matching sooner, without changing results. (<a href="https://github.com/roboflow/supervision/pull/3179">#3179</a>)</p>
+<p><strong>Masks and key points</strong>: Selecting rows or key points from <code>sv.KeyPoints</code> now returns copies of its arrays. Slices previously returned views, so editing a slice could modify the original key points. (<a href="https://github.com/roboflow/supervision/pull/3222">#3222</a>)</p>
 </li>
 <li>
-<p><strong>Video and utilities</strong>: Image helpers and grayscale Pillow annotators now accept mode <code>La</code> (grayscale with premultiplied alpha), including <code>RichLabelAnnotator</code>; matching-luminance annotations remain visible, composited at their opacity over the pixel's alpha, while untouched pixels retain their alpha. Custom annotators that draw directly can report their painted pixels with <code>sv.mark_annotation_coverage</code>, also on an <code>(H, W, 1)</code> view of the scene. (<a href="https://github.com/roboflow/supervision/pull/3122">#3122</a>)</p>
+<p><strong>Detections</strong>: <code>sv.LineZone</code> now leaves out of its crossing counts and track history detections whose <code>tracker_id</code> is not a non-negative whole number that fits <code>int64</code>, as <code>sv.PolygonZone</code> does for its track state. Previously fractional IDs such as <code>3.2</code> and <code>3.7</code> shared one track and could count a false crossing, booleans were counted, and <code>NaN</code> raised <code>ValueError</code>. (<a href="https://github.com/roboflow/supervision/pull/3219">#3219</a>)</p>
 </li>
 <li>
-<p><strong>Video and utilities</strong>: Deprecation warnings for module paths moved in <code>0.33.0</code>, such as <code>supervision.utils.file</code> or <code>supervision.detection.vlm</code>, now name the module to import from. (<a href="https://github.com/roboflow/supervision/pull/3183">#3183</a>)</p>
+<p><strong>Detections</strong>: Qwen2.5-VL and Qwen3-VL skip boxes that overflow during coordinate scaling and retain the other detections. (<a href="https://github.com/roboflow/supervision/pull/3218">#3218</a>)</p>
 </li>
 <li>
-<p><strong>Datasets and metrics</strong>: YOLO dataset exports now write NumPy class names as plain YAML strings that safe loaders can read. The YAML writer also converts supported NumPy scalars and arrays, including zero-dimensional ones, to plain YAML values. A finite <code>np.longdouble</code> too large for a <code>float</code>, or a nonzero one too small for it, keeps its Python-specific tag rather than being written as infinity or zero. (<a href="https://github.com/roboflow/supervision/pull/3121">#3121</a>)</p>
+<p><strong>Detections</strong>: <code>sv.denormalize_boxes</code> now returns <code>float32</code> for <code>float16</code> input so large image dimensions can be scaled without overflowing <code>float16</code>. (<a href="https://github.com/roboflow/supervision/pull/3217">#3217</a>)</p>
 </li>
 <li>
-<p><strong>Datasets and metrics</strong>: <code>sv.DetectionDataset.from_coco</code> now loads a COCO file in which two categories have the same name, giving each category its own class as <code>sv.DetectionDataset.from_yolo</code> already does. Loading raised <code>ValueError: Detections class_id must be a subset of source_to_target_mapping keys</code> when an annotation used the one listed first, and <code>sv.get_coco_class_index_mapping</code> returned a mapping with a class index missing. (<a href="https://github.com/roboflow/supervision/pull/3123">#3123</a>)</p>
+<p><strong>Detections</strong>: <code>sv.oriented_box_iou_batch</code> now computes overlap for large <code>float16</code> boxes without overflowing during coordinate subtraction. (<a href="https://github.com/roboflow/supervision/pull/3216">#3216</a>)</p>
+</li>
+<li>
+<p><strong>Annotators</strong>: When the effective color lookup is <code>sv.ColorLookup.TRACK</code>, a pending track (<code>tracker_id == -1</code>) now turns grey only in its main color. <code>sv.LabelAnnotator</code> and <code>sv.RichLabelAnnotator</code> draw its label text in <code>text_color</code>, and <code>sv.DotAnnotator</code> and <code>sv.TriangleAnnotator</code> draw its outline in <code>outline_color</code>; an empty secondary palette retains the grey fallback. Before, the text and outline turned grey too, so the label text vanished into its grey background and the outline into the grey shape. (<a href="https://github.com/roboflow/supervision/pull/3214">#3214</a>)</p>
+</li>
+<li>
+<p><strong>Detections</strong>: <code>sv.DetectionsSmoother</code> now validates <code>length</code> at initialization (rejecting booleans, non-integers, and values below <code>1</code> with <code>ValueError</code>) instead of silently dropping detections when <code>length=0</code> or failing lazily on the first update. Integer subclasses use their index value for the history length. <code>DetectionsSmoother.get_smoothed_detections</code> now drops <code>class_id</code> when any returned track has <code>class_id=None</code> (retaining class IDs when all tracks supply them) and keeps only <code>data</code> keys shared by all returned tracks so merging cached tracks with mismatched optional fields no longer raises <code>ValueError</code>. (<a href="https://github.com/roboflow/supervision/pull/3210">#3210</a>)</p>
+</li>
+<li>
+<p><strong>Annotators</strong>: <code>sv.LabelAnnotator</code> and <code>sv.RichLabelAnnotator</code> with <code>max_line_length</code> set now split a label into lines at the same line boundaries as <code>str.splitlines</code>, as they already did without it. A label ending in a newline no longer gets an extra blank line in its box, and a carriage return no longer stays inside a line as a raw character. (<a href="https://github.com/roboflow/supervision/pull/3200">#3200</a>)</p>
+</li>
+<li>
+<p><strong>Annotators</strong>: <code>sv.ComparisonAnnotator</code> now draws the legend for its non-empty <code>label_1</code>, <code>label_2</code> and <code>label_overlap</code> when both detection sets are empty, as it already did when either set had a detection. Before, it returned the scene unchanged, so in a video the legend disappeared from frames where neither set had a detection. (<a href="https://github.com/roboflow/supervision/pull/3230">#3230</a>)</p>
+</li>
+<li>
+<p><strong>Annotators</strong>: <code>sv.RichLabelAnnotator</code> now draws on Pillow palette images (modes <code>P</code> and <code>PA</code>): labels are drawn on a color copy of the scene, and painted pixels are written back as palette indices, including paint matching a transparent pixel’s color. RGB palettes add the drawn colors in undefined opaque slots unused by untouched pixels, so while slots remain the labels match those on an RGB image, antialiased text included; RGBA palettes and colors without a free slot use the nearest opaque entry. Before, drawing a label raised <code>TypeError: color must be int, or tuple of one or two elements</code> on a <code>PA</code> image and could raise <code>ValueError: cannot allocate more than 256 colors</code> on a <code>P</code> image with a full palette, such as a 256-color GIF, and Pillow drew the text without antialiasing on <code>P</code> images. With the <code>rtl</code> extra installed, Arabic and Hebrew lines on palette images are now shaped with <code>khatt</code>, as on RGB and RGBA images. (<a href="https://github.com/roboflow/supervision/pull/3229">#3229</a>)</p>
+</li>
+<li>
+<p><strong>Annotators</strong>: <code>sv.draw_image</code> now resizes a uint8 BGRA image whose alpha varies with alpha-weighted colors, as <code>sv.scale_image</code>, <code>sv.resize_image</code> and <code>sv.letterbox_image</code> already do. Before, the color hidden under fully transparent pixels, often black in a logo saved with a transparent background, bled into the visible edge, so a white logo drawn smaller or larger than its own size on a white scene got a grey outline. Images with uniform alpha, and images drawn at their own size, are unchanged. (<a href="https://github.com/roboflow/supervision/pull/3226">#3226</a>)</p>
+</li>
+<li>
+<p><strong>Datasets and metrics</strong>: <code>sv.metrics.Precision</code>, <code>sv.metrics.Recall</code>, <code>sv.metrics.F1Score</code> and <code>sv.metrics.MeanAverageRecall</code> now accept an empty prediction without <code>class_id</code>, such as <code>sv.Detections(xyxy=np.empty((0, 4)))</code> for an image in which the model found nothing, and count that image's nonignored targets as missed, as <code>sv.metrics.MeanAveragePrecision</code> already does. Before, when the image had nonignored targets, <code>compute()</code> raised a <code>ValueError</code> saying that the metric requires <code>class_id</code> on both predictions and targets. Nonempty predictions without <code>class_id</code> are handled as before. (<a href="https://github.com/roboflow/supervision/pull/3225">#3225</a>)</p>
 </li>
 </ul>
 <h2 id="releases">Releases<a class="headerlink" href="#releases" title="Permanent link">&para;</a></h2>
@@ -3776,6 +3802,7 @@ APIs described here may change or may never ship in a release, so use the <a hre
 <ul>
 <li><a id="0330-dec-5-2026"></a><a href="https://github.com/roboflow/supervision/releases/tag/0.33.0">0.33.0</a> · <em>Dec 5, 2026</em> · <strong>Detection fusion and faster Inference parsing</strong><ul>
 <li><strong>Breaking changes, removals and deprecations</strong>: Check native oriented-box payloads, overlap-filter values, removed arguments and deprecated APIs before upgrading.</li>
+<li><a id="0331-dec-9-2026"></a><a href="https://github.com/roboflow/supervision/releases/tag/0.33.1">0.33.1</a> · <em>Dec 9, 2026</em> · <strong>Oriented boxes, La scenes and safer video writing</strong></li>
 </ul>
 </li>
 <li><a id="0320-nov-18-2026"></a><a href="https://github.com/roboflow/supervision/releases/tag/0.32.0">0.32.0</a> · <em>Nov 18, 2026</em> · <strong>Zone counting, dwell time and semantic segmentation</strong><ul>
@@ -3886,7 +3913,7 @@ APIs described here may change or may never ship in a release, so use the <a hre
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 8, 2026 22:31:16 UTC">December 8, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 9, 2026 22:46:31 UTC">December 9, 2026</span>
   </span>
 
     
@@ -3914,9 +3941,9 @@ APIs described here may change or may never ship in a release, so use the <a hre
     
     <nav>
       
-        <a href="https://github.com/Borda" class="md-author" title="@Borda">
+        <a href="https://github.com/kari-pikkarainen" class="md-author" title="@kari-pikkarainen">
           
-          <img src="https://avatars.githubusercontent.com/u/6035284?v=4&size=72" alt="Borda">
+          <img src="https://avatars.githubusercontent.com/u/154351964?v=4&size=72" alt="kari-pikkarainen">
         </a>
       
         <a href="https://github.com/web-flow" class="md-author" title="@web-flow">
@@ -3924,21 +3951,21 @@ APIs described here may change or may never ship in a release, so use the <a hre
           <img src="https://avatars.githubusercontent.com/u/19864447?v=4&size=72" alt="web-flow">
         </a>
       
-        <a href="https://github.com/shubhamgoel27" class="md-author" title="@shubhamgoel27">
+        <a href="https://github.com/varunbhandarii" class="md-author" title="@varunbhandarii">
           
-          <img src="https://avatars.githubusercontent.com/u/6277335?v=4&size=72" alt="shubhamgoel27">
+          <img src="https://avatars.githubusercontent.com/u/97522441?v=4&size=72" alt="varunbhandarii">
         </a>
       
-        <a href="https://github.com/aswanth-07" class="md-author" title="@aswanth-07">
+        <a href="https://github.com/Borda" class="md-author" title="@Borda">
           
-          <img src="https://avatars.githubusercontent.com/u/169923758?v=4&size=72" alt="aswanth-07">
+          <img src="https://avatars.githubusercontent.com/u/6035284?v=4&size=72" alt="Borda">
         </a>
       
       
       
         
           <a href="https://github.com/roboflow/supervision/blob/develop/docs/changelog.md" class="md-author md-author--more">
-            +30
+            +22
           </a>
         
       
